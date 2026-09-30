@@ -1,0 +1,137 @@
+import { Request, Response, NextFunction } from 'express';
+import { AuthService } from '../services/auth.service';
+import { sendSuccess } from '../utils/response';
+import { env } from '../config/env';
+import { UnauthorizedError } from '../utils/errors';
+
+const REFRESH_COOKIE_NAME = 'jid';
+
+const getCookieOptions = () => ({
+  httpOnly: true,
+  secure: env.NODE_ENV === 'production',
+  sameSite: (env.NODE_ENV === 'production' ? 'strict' : 'lax') as 'strict' | 'lax',
+  maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
+  path: '/',
+});
+
+export class AuthController {
+  public static register = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { name, email, password } = req.body;
+      const result = await AuthService.register({ name, email, password });
+
+      // Set Refresh Token in secure HttpOnly cookie
+      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getCookieOptions());
+
+      sendSuccess(
+        res,
+        {
+          user: result.user,
+          accessToken: result.accessToken,
+        },
+        'Registration successful',
+        201
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static login = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { email, password } = req.body;
+      const result = await AuthService.login({ email, password });
+
+      // Set Refresh Token in secure HttpOnly cookie
+      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getCookieOptions());
+
+      sendSuccess(
+        res,
+        {
+          user: result.user,
+          accessToken: result.accessToken,
+        },
+        'Login successful'
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static logout = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+
+      await AuthService.logout(refreshToken);
+
+      res.clearCookie(REFRESH_COOKIE_NAME, {
+        httpOnly: true,
+        secure: env.NODE_ENV === 'production',
+        sameSite: env.NODE_ENV === 'production' ? 'strict' : 'lax',
+        path: '/',
+      });
+
+      sendSuccess(res, { loggedOut: true }, 'Successfully logged out');
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static refresh = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+
+      if (!refreshToken) {
+        throw new UnauthorizedError('No refresh token provided');
+      }
+
+      const result = await AuthService.refresh(refreshToken);
+
+      // Rotate Refresh Token cookie
+      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getCookieOptions());
+
+      sendSuccess(
+        res,
+        {
+          accessToken: result.accessToken,
+        },
+        'Access token refreshed successfully'
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static getMe = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('Authentication required');
+      }
+
+      const user = await AuthService.getCurrentUser(req.user.id);
+      sendSuccess(res, { user });
+    } catch (error) {
+      next(error);
+    }
+  };
+}

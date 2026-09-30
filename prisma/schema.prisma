@@ -1,0 +1,280 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  EDITOR
+  ADMIN
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  CANCELLED
+}
+
+enum AttachmentType {
+  CIRCULAR
+  IMAGE
+  NOTICE
+  OTHER
+}
+
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  EXAM_SCHEDULED
+  EXAM_COMPLETED
+  RESULT_PUBLISHED
+  SELECTED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  image        String?
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createdJobs   Job[]                @relation("CreatedJobs")
+  updatedJobs   Job[]                @relation("UpdatedJobs")
+  savedJobs     SavedJob[]
+  applications  ApplicationTracker[]
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]
+  jobViews      JobView[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revoked   Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?  @db.Text
+  logo        String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobs Job[]
+
+  @@index([slug])
+  @@index([name])
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobs JobCategory[]
+
+  @@index([slug])
+}
+
+model EducationLevel {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobs JobEducation[]
+
+  @@index([slug])
+}
+
+model Location {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobs JobLocation[]
+
+  @@index([slug])
+}
+
+model Job {
+  id                 String    @id @default(uuid())
+  title              String
+  slug               String    @unique
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  description        String    @db.Text
+  responsibilities   String?   @db.Text
+  requirements       String?   @db.Text
+  eligibility        String?   @db.Text
+  applicationProcess String?   @db.Text
+  vacancy            Int?
+  salary             String?
+  experience         String?
+  ageLimit           String?
+  gender             String?
+  applicationFee     String?
+  publishedAt        DateTime?
+  applicationStart   DateTime?
+  deadline           DateTime
+  officialUrl        String?
+  applicationUrl     String?
+  status             JobStatus @default(DRAFT)
+  featured           Boolean   @default(false)
+  createdById        String
+  createdBy          User      @relation("CreatedJobs", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById        String?
+  updatedBy          User?     @relation("UpdatedJobs", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  categories      JobCategory[]
+  educationLevels JobEducation[]
+  locations       JobLocation[]
+  attachments     JobAttachment[]
+  savedBy         SavedJob[]
+  applications    ApplicationTracker[]
+  views           JobView[]
+
+  @@index([status])
+  @@index([deadline])
+  @@index([publishedAt])
+  @@index([createdAt])
+  @@index([organizationId])
+  @@index([createdById])
+  @@index([featured])
+  @@index([slug])
+}
+
+model JobCategory {
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, categoryId])
+  @@index([jobId])
+  @@index([categoryId])
+}
+
+model JobEducation {
+  jobId            String
+  job              Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  educationLevelId String
+  educationLevel   EducationLevel @relation(fields: [educationLevelId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, educationLevelId])
+  @@index([jobId])
+  @@index([educationLevelId])
+}
+
+model JobLocation {
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, locationId])
+  @@index([jobId])
+  @@index([locationId])
+}
+
+model JobAttachment {
+  id        String         @id @default(uuid())
+  jobId     String
+  job       Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  type      AttachmentType @default(CIRCULAR)
+  url       String
+  title     String
+  createdAt DateTime       @default(now())
+
+  @@index([jobId])
+}
+
+model SavedJob {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, jobId])
+  @@index([userId])
+  @@index([jobId])
+}
+
+model ApplicationTracker {
+  id        String            @id @default(uuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  status    ApplicationStatus @default(SAVED)
+  notes     String?           @db.Text
+  examDate  DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@unique([userId, jobId])
+  @@index([userId])
+  @@index([jobId])
+  @@index([status])
+}
+
+model JobView {
+  id        String   @id @default(uuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  ipHash    String?
+  createdAt DateTime @default(now())
+
+  @@index([jobId])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
