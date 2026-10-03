@@ -118,6 +118,74 @@ export class AuthController {
     }
   };
 
+  public static forgotPassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { email } = req.body;
+      await AuthService.forgotPassword(email);
+
+      sendSuccess(
+        res,
+        null,
+        'If an account with that email exists, we have sent a password reset OTP.',
+        200
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static verifyOtp = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { email, otp } = req.body;
+      await AuthService.verifyOtp(email, otp);
+
+      sendSuccess(
+        res,
+        null,
+        'OTP verified successfully.',
+        200
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static resetPassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { email, otp, newPassword } = req.body;
+      await AuthService.resetPassword(email, otp, newPassword);
+
+      // Also clear cookies to force re-login just to be fully secure across devices
+      res.clearCookie(REFRESH_COOKIE_NAME, {
+        httpOnly: true,
+        secure: env.NODE_ENV === 'production',
+        sameSite: env.NODE_ENV === 'production' ? 'strict' : 'lax',
+        path: '/',
+      });
+
+      sendSuccess(
+        res,
+        null,
+        'Password has been reset successfully. Please log in with your new password.',
+        200
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
   public static getMe = async (
     req: Request,
     res: Response,

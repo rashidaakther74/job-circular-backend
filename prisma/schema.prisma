@@ -41,10 +41,13 @@ model User {
   id           String   @id @default(uuid())
   name         String
   email        String   @unique
-  passwordHash String
-  image        String?
-  role         Role     @default(USER)
-  isActive     Boolean  @default(true)
+  passwordHash      String
+  image             String?
+  resetOtp          String?
+  resetOtpExpiry    DateTime?
+  otpFailedAttempts Int      @default(0)
+  role              Role     @default(USER)
+  isActive          Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
