@@ -35,3 +35,15 @@ export const adminLimiter = rateLimit({
     message: 'Too many administrative requests, please try again later',
   },
 });
+
+// Stricter rate limiter for OTP requests (e.g., forgot-password, reset-password)
+export const otpLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour window
+  max: 3, // limit each IP to 3 requests per windowMs
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many password reset requests from this IP, please try again after an hour',
+  },
+});

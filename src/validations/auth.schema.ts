@@ -32,3 +32,24 @@ export const refreshTokenSchema = z.object({
     .strict()
     .optional(),
 });
+
+export const forgotPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email('Please provide a valid email address').toLowerCase().trim(),
+  }).strict(),
+});
+
+export const verifyOtpSchema = z.object({
+  body: z.object({
+    email: z.string().email('Please provide a valid email address').toLowerCase().trim(),
+    otp: z.string().length(6, 'OTP must be exactly 6 digits').regex(/^\d+$/, 'OTP must contain only numbers'),
+  }).strict(),
+});
+
+export const resetPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email('Please provide a valid email address').toLowerCase().trim(),
+    otp: z.string().length(6, 'OTP must be exactly 6 digits').regex(/^\d+$/, 'OTP must contain only numbers'),
+    newPassword: passwordValidation,
+  }).strict(),
+});

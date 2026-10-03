@@ -14,6 +14,7 @@ import {
 } from '../utils/errors';
 import { env } from '../config/env';
 import { TokenPayload, UserRole } from '../types';
+import { EmailService } from './email.service';
 
 export interface RegisterInput {
   name: string;
@@ -224,6 +225,137 @@ export class AuthService {
       accessToken: newAccessToken,
       refreshToken: newRawRefreshToken,
     };
+  }
+
+  public static async forgotPassword(email: string): Promise<void> {
+    const user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase().trim() },
+    });
+
+    // To prevent user enumeration, always return success even if user not found
+    if (!user) return;
+
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
+    const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetOtp: hashedOtp,
+        resetOtpExpiry: expiry,
+        otpFailedAttempts: 0,
+      },
+    });
+
+    await EmailService.sendPasswordResetOtp(user.email, otp);
+  }
+
+  public static async verifyOtp(email: string, rawOtp: string): Promise<void> {
+    const user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase().trim() },
+    });
+
+    if (!user || !user.resetOtp || !user.resetOtpExpiry) {
+      throw new UnauthorizedError('Invalid or expired OTP');
+    }
+
+    if (user.resetOtpExpiry < new Date()) {
+      throw new UnauthorizedError('Invalid or expired OTP');
+    }
+
+    const hashedOtp = crypto.createHash('sha256').update(rawOtp).digest('hex');
+    
+    if (user.resetOtp !== hashedOtp) {
+      const newAttempts = user.otpFailedAttempts + 1;
+      
+      if (newAttempts >= 3) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            resetOtp: null,
+            resetOtpExpiry: null,
+            otpFailedAttempts: 0,
+          },
+        });
+        throw new UnauthorizedError('Maximum OTP attempts reached. Please request a new OTP.');
+      }
+      
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { otpFailedAttempts: newAttempts },
+      });
+      throw new UnauthorizedError('Invalid or expired OTP');
+    }
+
+    // Success, reset attempts
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { otpFailedAttempts: 0 },
+    });
+  }
+
+  public static async resetPassword(
+    email: string,
+    rawOtp: string,
+    newPassword: string
+  ): Promise<void> {
+    const user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase().trim() },
+    });
+
+    if (!user || !user.resetOtp || !user.resetOtpExpiry) {
+      throw new UnauthorizedError('Invalid or expired OTP');
+    }
+
+    if (user.resetOtpExpiry < new Date()) {
+      throw new UnauthorizedError('Invalid or expired OTP');
+    }
+
+    const hashedOtp = crypto.createHash('sha256').update(rawOtp).digest('hex');
+    
+    if (user.resetOtp !== hashedOtp) {
+      const newAttempts = user.otpFailedAttempts + 1;
+      
+      if (newAttempts >= 3) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            resetOtp: null,
+            resetOtpExpiry: null,
+            otpFailedAttempts: 0,
+          },
+        });
+        throw new UnauthorizedError('Maximum OTP attempts reached. Please request a new OTP.');
+      }
+      
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { otpFailedAttempts: newAttempts },
+      });
+      throw new UnauthorizedError('Invalid or expired OTP');
+    }
+
+    const salt = await bcrypt.genSalt(12);
+    const passwordHash = await bcrypt.hash(newPassword, salt);
+
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          resetOtp: null,
+          resetOtpExpiry: null,
+          otpFailedAttempts: 0,
+        },
+      }),
+      // Revoke all existing refresh tokens
+      prisma.refreshToken.updateMany({
+        where: { userId: user.id },
+        data: { revoked: true },
+      }),
+    ]);
   }
 
   public static async getCurrentUser(userId: string) {
