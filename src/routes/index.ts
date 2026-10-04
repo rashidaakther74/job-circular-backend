@@ -8,6 +8,7 @@ import locationRoutes from './location.routes';
 import applicationRoutes from './application.routes';
 import userRoutes from './user.routes';
 import adminRoutes from './admin.routes';
+import adminJobRoutes from './admin-job.routes';
 
 const router = Router();
 
@@ -19,6 +20,7 @@ router.use('/education-levels', educationRoutes);
 router.use('/locations', locationRoutes);
 router.use('/applications', applicationRoutes);
 router.use('/users', userRoutes);
+router.use('/admin/jobs', adminJobRoutes);
 router.use('/admin', adminRoutes);
 
 export default router;

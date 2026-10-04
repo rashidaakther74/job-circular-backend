@@ -105,3 +105,21 @@ export const optionalAuthenticate = async (
     next();
   }
 };
+
+/**
+ * Middleware to restrict access to specific roles
+ * @param roles Array of allowed roles
+ */
+export const requireRole = (roles: string[]) => {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      return next(new UnauthorizedError('Authentication required'));
+    }
+
+    if (!roles.includes(req.user.role)) {
+      return next(new UnauthorizedError('You do not have permission to perform this action'));
+    }
+
+    next();
+  };
+};
