@@ -17,7 +17,7 @@ import { createEducationSchema, updateEducationSchema } from '../validations/edu
 import { createLocationSchema, updateLocationSchema } from '../validations/location.schema';
 import { createAttachmentSchema, deleteAttachmentSchema } from '../validations/attachment.schema';
 import { updateUserRoleSchema, updateUserStatusSchema } from '../validations/user.schema';
-import { idParamSchema, jobQuerySchema, paginationQuerySchema } from '../validations/query.schema';
+import { idParamSchema, jobQuerySchema, adminUserQuerySchema } from '../validations/query.schema';
 
 const router = Router();
 
@@ -182,7 +182,7 @@ router.delete(
 router.get(
   '/users',
   requireRole('ADMIN'),
-  validate(paginationQuerySchema),
+  validate(adminUserQuerySchema),
   AdminController.getAllUsers
 );
 router.get(
