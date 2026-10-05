@@ -14,6 +14,7 @@ router.use('/jobs', jobRoutes);
 router.use('/organizations', organizationRoutes);
 router.use('/applications', applicationRoutes);
 router.use('/users', userRoutes);
+router.use('/admin/jobs', adminJobRoutes);
 router.use('/admin', adminRoutes);
 
 // Grouping taxonomy routes cleanly
