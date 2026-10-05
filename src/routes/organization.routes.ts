@@ -15,4 +15,31 @@ router.get(
   OrganizationController.getOrganizationJobs
 );
 
+import { authenticate, requireRole } from '../middleware/auth.middleware';
+import { createOrganizationSchema, updateOrganizationSchema } from '../validations/organization.schema';
+
+// Protected Organization Endpoints
+router.post(
+  '/',
+  authenticate,
+  requireRole(['ADMIN', 'EDITOR']),
+  validate(createOrganizationSchema),
+  OrganizationController.createOrganization
+);
+
+router.patch(
+  '/:id',
+  authenticate,
+  requireRole(['ADMIN', 'EDITOR']),
+  validate(updateOrganizationSchema),
+  OrganizationController.updateOrganization
+);
+
+router.delete(
+  '/:id',
+  authenticate,
+  requireRole(['ADMIN']), // Only admin can delete organizations
+  OrganizationController.deleteOrganization
+);
+
 export default router;
