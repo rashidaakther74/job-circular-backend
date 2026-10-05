@@ -145,11 +145,11 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const { email, otp } = req.body;
-      await AuthService.verifyOtp(email, otp);
+      const result = await AuthService.verifyOtp(email, otp);
 
       sendSuccess(
         res,
-        null,
+        { resetToken: result.resetToken },
         'OTP verified successfully.',
         200
       );
@@ -164,8 +164,8 @@ export class AuthController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const { email, otp, newPassword } = req.body;
-      await AuthService.resetPassword(email, otp, newPassword);
+      const { resetToken, newPassword } = req.body;
+      await AuthService.resetPassword(resetToken, newPassword);
 
       // Also clear cookies to force re-login just to be fully secure across devices
       res.clearCookie(REFRESH_COOKIE_NAME, {
