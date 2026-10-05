@@ -5,6 +5,7 @@ import organizationRoutes from './organization.routes';
 import applicationRoutes from './application.routes';
 import userRoutes from './user.routes';
 import adminRoutes from './admin.routes';
+import adminJobRoutes from './admin-job.routes';
 import taxonomyRoutes from './taxonomy.routes';
 
 const router = Router();

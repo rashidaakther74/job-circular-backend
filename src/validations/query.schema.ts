@@ -17,17 +17,30 @@ export const jobQuerySchema = z.object({
       .string()
       .optional()
       .transform((val) => (val === 'true' ? true : val === 'false' ? false : undefined)),
-    page: z.string().optional(),
-    limit: z.string().optional(),
+    page: z.string().regex(/^\d+$/, 'Page must be a positive integer').optional(),
+    limit: z.string().regex(/^\d+$/, 'Limit must be a positive integer').optional(),
     sort: z.enum(['newest', 'oldest', 'deadline', 'salary']).default('newest'),
   }),
 });
 
 export const paginationQuerySchema = z.object({
   query: z.object({
-    page: z.string().optional(),
-    limit: z.string().optional(),
+    page: z.string().regex(/^\d+$/, 'Page must be a positive integer').optional(),
+    limit: z.string().regex(/^\d+$/, 'Limit must be a positive integer').optional(),
     search: z.string().optional(),
+  }),
+});
+
+export const adminUserQuerySchema = z.object({
+  query: z.object({
+    page: z.string().regex(/^\d+$/, 'Page must be a positive integer').optional(),
+    limit: z.string().regex(/^\d+$/, 'Limit must be a positive integer').optional(),
+    search: z.string().optional(),
+    role: z.enum(['USER', 'EDITOR', 'ADMIN']).optional(),
+    isActive: z
+      .string()
+      .optional()
+      .transform((val) => (val === 'true' ? true : val === 'false' ? false : undefined)),
   }),
 });
 
