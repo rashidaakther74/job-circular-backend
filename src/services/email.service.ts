@@ -1,13 +1,17 @@
-import { Resend } from 'resend';
+import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY || 're_mock_key');
-const fromEmail = process.env.EMAIL_FROM || 'Job Circular Portal <no-reply@jobs.com.bd>';
+const resend = new Resend(process.env.RESEND_API_KEY || "re_mock_key");
+const fromEmail =
+  process.env.EMAIL_FROM || "Job Circular Portal <no-reply@jobs.com.bd>";
 
 export class EmailService {
   /**
    * Send OTP Email for Password Reset
    */
-  public static async sendPasswordResetOtp(to: string, otp: string): Promise<void> {
+  public static async sendPasswordResetOtp(
+    to: string,
+    otp: string,
+  ): Promise<void> {
     const htmlTemplate = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
       <div style="text-align: center; margin-bottom: 20px;">
@@ -44,16 +48,16 @@ export class EmailService {
       const { error } = await resend.emails.send({
         from: fromEmail,
         to,
-        subject: 'Password Reset OTP - Job Circular Portal',
+        subject: "Password Reset OTP - Job Circular Portal",
         html: htmlTemplate,
       });
 
       if (error) {
-        console.error('Failed to send OTP email:', error);
-        throw new Error('Failed to send OTP email');
+        console.error("Failed to send OTP email:", error);
+        throw new Error("Failed to send OTP email");
       }
     } catch (error) {
-      console.error('EmailService Error:', error);
+      console.error("EmailService Error:", error);
       // Don't throw to avoid user enumeration or breaking the flow completely.
     }
   }

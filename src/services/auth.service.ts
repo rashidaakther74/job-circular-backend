@@ -1,21 +1,21 @@
-import bcrypt from 'bcryptjs';
-import crypto from 'crypto';
-import jwt from 'jsonwebtoken';
-import { prisma } from '../config/database';
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+import jwt from "jsonwebtoken";
+import { prisma } from "../config/database";
 import {
   generateAccessToken,
   generateRefreshToken,
   verifyRefreshToken,
   calculateExpiryDate,
-} from '../utils/jwt';
+} from "../utils/jwt";
 import {
   ConflictError,
   NotFoundError,
   UnauthorizedError,
-} from '../utils/errors';
-import { env } from '../config/env';
-import { TokenPayload, UserRole } from '../types';
-import { EmailService } from './email.service';
+} from "../utils/errors";
+import { env } from "../config/env";
+import { TokenPayload, UserRole } from "../types";
+import { EmailService } from "./email.service";
 
 export interface RegisterInput {
   name: string;
@@ -48,7 +48,9 @@ export class AuthService {
     });
 
     if (existing) {
-      throw new ConflictError('An account with this email address already exists');
+      throw new ConflictError(
+        "An account with this email address already exists",
+      );
     }
 
     const salt = await bcrypt.genSalt(12);
@@ -59,7 +61,7 @@ export class AuthService {
         name: input.name.trim(),
         email: input.email.toLowerCase().trim(),
         passwordHash,
-        role: 'USER',
+        role: "USER",
       },
     });
 
@@ -74,7 +76,10 @@ export class AuthService {
     const rawRefreshToken = generateRefreshToken(payload);
 
     // Save refresh token in database for revocation/rotation tracking
-    const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(rawRefreshToken)
+      .digest("hex");
     await prisma.refreshToken.create({
       data: {
         token: tokenHash,
@@ -103,16 +108,18 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new UnauthorizedError("Invalid email or password");
     }
 
     if (!user.isActive) {
-      throw new UnauthorizedError('Your account has been deactivated. Please contact support.');
+      throw new UnauthorizedError(
+        "Your account has been deactivated. Please contact support.",
+      );
     }
 
     const isMatch = await bcrypt.compare(input.password, user.passwordHash);
     if (!isMatch) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new UnauthorizedError("Invalid email or password");
     }
 
     const payload: TokenPayload = {
@@ -125,7 +132,10 @@ export class AuthService {
     const accessToken = generateAccessToken(payload);
     const rawRefreshToken = generateRefreshToken(payload);
 
-    const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(rawRefreshToken)
+      .digest("hex");
     await prisma.refreshToken.create({
       data: {
         token: tokenHash,
@@ -152,7 +162,10 @@ export class AuthService {
     if (!rawRefreshToken) return;
 
     try {
-      const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+      const tokenHash = crypto
+        .createHash("sha256")
+        .update(rawRefreshToken)
+        .digest("hex");
       await prisma.refreshToken.updateMany({
         where: { token: tokenHash },
         data: { revoked: true },
@@ -167,22 +180,29 @@ export class AuthService {
     refreshToken: string;
   }> {
     if (!rawRefreshToken) {
-      throw new UnauthorizedError('Refresh token is required');
+      throw new UnauthorizedError("Refresh token is required");
     }
 
     try {
       verifyRefreshToken(rawRefreshToken);
     } catch {
-      throw new UnauthorizedError('Invalid or expired refresh token');
+      throw new UnauthorizedError("Invalid or expired refresh token");
     }
 
-    const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(rawRefreshToken)
+      .digest("hex");
     const storedToken = await prisma.refreshToken.findUnique({
       where: { token: tokenHash },
       include: { user: true },
     });
 
-    if (!storedToken || storedToken.revoked || storedToken.expiresAt < new Date()) {
+    if (
+      !storedToken ||
+      storedToken.revoked ||
+      storedToken.expiresAt < new Date()
+    ) {
       // Potential token reuse / compromise detected, revoke all user tokens
       if (storedToken?.userId) {
         await prisma.refreshToken.updateMany({
@@ -190,11 +210,11 @@ export class AuthService {
           data: { revoked: true },
         });
       }
-      throw new UnauthorizedError('Invalid, expired or revoked refresh token');
+      throw new UnauthorizedError("Invalid, expired or revoked refresh token");
     }
 
     if (!storedToken.user.isActive) {
-      throw new UnauthorizedError('Account is inactive');
+      throw new UnauthorizedError("Account is inactive");
     }
 
     // Revoke old refresh token (Token rotation)
@@ -213,7 +233,10 @@ export class AuthService {
     const newAccessToken = generateAccessToken(payload);
     const newRawRefreshToken = generateRefreshToken(payload);
 
-    const newTokenHash = crypto.createHash('sha256').update(newRawRefreshToken).digest('hex');
+    const newTokenHash = crypto
+      .createHash("sha256")
+      .update(newRawRefreshToken)
+      .digest("hex");
     await prisma.refreshToken.create({
       data: {
         token: newTokenHash,
@@ -238,7 +261,7 @@ export class AuthService {
 
     // Generate cryptographically secure 6-digit OTP
     const otp = crypto.randomInt(100000, 1000000).toString();
-    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
+    const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
     const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     await prisma.user.update({
@@ -253,24 +276,27 @@ export class AuthService {
     await EmailService.sendPasswordResetOtp(user.email, otp);
   }
 
-  public static async verifyOtp(email: string, rawOtp: string): Promise<{ resetToken: string }> {
+  public static async verifyOtp(
+    email: string,
+    rawOtp: string,
+  ): Promise<{ resetToken: string }> {
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },
     });
 
     if (!user || !user.resetOtp || !user.resetOtpExpiry) {
-      throw new UnauthorizedError('Invalid or expired OTP');
+      throw new UnauthorizedError("Invalid or expired OTP");
     }
 
     if (user.resetOtpExpiry < new Date()) {
-      throw new UnauthorizedError('Invalid or expired OTP');
+      throw new UnauthorizedError("Invalid or expired OTP");
     }
 
-    const hashedOtp = crypto.createHash('sha256').update(rawOtp).digest('hex');
-    
+    const hashedOtp = crypto.createHash("sha256").update(rawOtp).digest("hex");
+
     if (user.resetOtp !== hashedOtp) {
       const newAttempts = user.otpFailedAttempts + 1;
-      
+
       if (newAttempts >= 3) {
         await prisma.user.update({
           where: { id: user.id },
@@ -280,23 +306,25 @@ export class AuthService {
             otpFailedAttempts: 0,
           },
         });
-        throw new UnauthorizedError('Maximum OTP attempts reached. Please request a new OTP.');
+        throw new UnauthorizedError(
+          "Maximum OTP attempts reached. Please request a new OTP.",
+        );
       }
-      
+
       await prisma.user.update({
         where: { id: user.id },
         data: { otpFailedAttempts: newAttempts },
       });
-      throw new UnauthorizedError('Invalid or expired OTP');
+      throw new UnauthorizedError("Invalid or expired OTP");
     }
 
     // Success, reset attempts and nullify OTP to prevent reuse
     await prisma.user.update({
       where: { id: user.id },
-      data: { 
-        resetOtp: null, 
+      data: {
+        resetOtp: null,
         resetOtpExpiry: null,
-        otpFailedAttempts: 0 
+        otpFailedAttempts: 0,
       },
     });
 
@@ -304,7 +332,7 @@ export class AuthService {
     const resetToken = jwt.sign(
       { userId: user.id, email: user.email },
       env.JWT_ACCESS_SECRET + user.passwordHash,
-      { expiresIn: '15m' }
+      { expiresIn: "15m" },
     );
 
     return { resetToken };
@@ -312,13 +340,16 @@ export class AuthService {
 
   public static async resetPassword(
     resetToken: string,
-    newPassword: string
+    newPassword: string,
   ): Promise<void> {
     // We need the user's ID to fetch their passwordHash to verify the signature.
     // Decode without verifying first just to extract userId securely.
-    const decoded = jwt.decode(resetToken) as { userId?: string, email?: string } | null;
+    const decoded = jwt.decode(resetToken) as {
+      userId?: string;
+      email?: string;
+    } | null;
     if (!decoded || !decoded.userId) {
-      throw new UnauthorizedError('Invalid or expired reset token');
+      throw new UnauthorizedError("Invalid or expired reset token");
     }
 
     const user = await prisma.user.findUnique({
@@ -326,14 +357,16 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new UnauthorizedError('Invalid or expired reset token');
+      throw new UnauthorizedError("Invalid or expired reset token");
     }
 
     // Now verify the token using the secret + passwordHash
     try {
       jwt.verify(resetToken, env.JWT_ACCESS_SECRET + user.passwordHash);
     } catch (error) {
-      throw new UnauthorizedError('Invalid, expired, or already used reset token');
+      throw new UnauthorizedError(
+        "Invalid, expired, or already used reset token",
+      );
     }
 
     const salt = await bcrypt.genSalt(12);
@@ -376,7 +409,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new NotFoundError('User not found');
+      throw new NotFoundError("User not found");
     }
 
     return user;

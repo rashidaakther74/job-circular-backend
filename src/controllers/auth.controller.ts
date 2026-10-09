@@ -1,24 +1,26 @@
-import { Request, Response, NextFunction } from 'express';
-import { AuthService } from '../services/auth.service';
-import { sendSuccess } from '../utils/response';
-import { env } from '../config/env';
-import { UnauthorizedError } from '../utils/errors';
+import { Request, Response, NextFunction } from "express";
+import { AuthService } from "../services/auth.service";
+import { sendSuccess } from "../utils/response";
+import { env } from "../config/env";
+import { UnauthorizedError } from "../utils/errors";
 
-const REFRESH_COOKIE_NAME = 'jid';
+const REFRESH_COOKIE_NAME = "jid";
 
 const getCookieOptions = () => ({
   httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: (env.NODE_ENV === 'production' ? 'strict' : 'lax') as 'strict' | 'lax',
+  secure: env.NODE_ENV === "production",
+  sameSite: (env.NODE_ENV === "production" ? "strict" : "lax") as
+    | "strict"
+    | "lax",
   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
-  path: '/',
+  path: "/",
 });
 
 export class AuthController {
   public static register = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { name, email, password } = req.body;
@@ -33,8 +35,8 @@ export class AuthController {
           user: result.user,
           accessToken: result.accessToken,
         },
-        'Registration successful',
-        201
+        "Registration successful",
+        201,
       );
     } catch (error) {
       next(error);
@@ -44,7 +46,7 @@ export class AuthController {
   public static login = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { email, password } = req.body;
@@ -59,7 +61,7 @@ export class AuthController {
           user: result.user,
           accessToken: result.accessToken,
         },
-        'Login successful'
+        "Login successful",
       );
     } catch (error) {
       next(error);
@@ -69,21 +71,22 @@ export class AuthController {
   public static logout = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
-      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+      const refreshToken =
+        req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
 
       await AuthService.logout(refreshToken);
 
       res.clearCookie(REFRESH_COOKIE_NAME, {
         httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: env.NODE_ENV === 'production' ? 'strict' : 'lax',
-        path: '/',
+        secure: env.NODE_ENV === "production",
+        sameSite: env.NODE_ENV === "production" ? "strict" : "lax",
+        path: "/",
       });
 
-      sendSuccess(res, { loggedOut: true }, 'Successfully logged out');
+      sendSuccess(res, { loggedOut: true }, "Successfully logged out");
     } catch (error) {
       next(error);
     }
@@ -92,13 +95,14 @@ export class AuthController {
   public static refresh = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
-      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+      const refreshToken =
+        req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
 
       if (!refreshToken) {
-        throw new UnauthorizedError('No refresh token provided');
+        throw new UnauthorizedError("No refresh token provided");
       }
 
       const result = await AuthService.refresh(refreshToken);
@@ -111,7 +115,7 @@ export class AuthController {
         {
           accessToken: result.accessToken,
         },
-        'Access token refreshed successfully'
+        "Access token refreshed successfully",
       );
     } catch (error) {
       next(error);
@@ -121,7 +125,7 @@ export class AuthController {
   public static forgotPassword = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { email } = req.body;
@@ -130,8 +134,8 @@ export class AuthController {
       sendSuccess(
         res,
         null,
-        'If an account with that email exists, we have sent a password reset OTP.',
-        200
+        "If an account with that email exists, we have sent a password reset OTP.",
+        200,
       );
     } catch (error) {
       next(error);
@@ -141,7 +145,7 @@ export class AuthController {
   public static verifyOtp = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { email, otp } = req.body;
@@ -150,8 +154,8 @@ export class AuthController {
       sendSuccess(
         res,
         { resetToken: result.resetToken },
-        'OTP verified successfully.',
-        200
+        "OTP verified successfully.",
+        200,
       );
     } catch (error) {
       next(error);
@@ -161,7 +165,7 @@ export class AuthController {
   public static resetPassword = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { resetToken, newPassword } = req.body;
@@ -170,16 +174,16 @@ export class AuthController {
       // Also clear cookies to force re-login just to be fully secure across devices
       res.clearCookie(REFRESH_COOKIE_NAME, {
         httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: env.NODE_ENV === 'production' ? 'strict' : 'lax',
-        path: '/',
+        secure: env.NODE_ENV === "production",
+        sameSite: env.NODE_ENV === "production" ? "strict" : "lax",
+        path: "/",
       });
 
       sendSuccess(
         res,
         null,
-        'Password has been reset successfully. Please log in with your new password.',
-        200
+        "Password has been reset successfully. Please log in with your new password.",
+        200,
       );
     } catch (error) {
       next(error);
@@ -189,11 +193,11 @@ export class AuthController {
   public static getMe = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
+        throw new UnauthorizedError("Authentication required");
       }
 
       const user = await AuthService.getCurrentUser(req.user.id);
