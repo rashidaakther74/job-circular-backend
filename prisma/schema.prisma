@@ -38,18 +38,18 @@ enum ApplicationStatus {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  name         String
-  email        String   @unique
+  id                String    @id @default(uuid())
+  name              String
+  email             String    @unique
   passwordHash      String
   image             String?
   resetOtp          String?
   resetOtpExpiry    DateTime?
-  otpFailedAttempts Int      @default(0)
-  role              Role     @default(USER)
-  isActive          Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  otpFailedAttempts Int       @default(0)
+  role              Role      @default(USER)
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   createdJobs   Job[]                @relation("CreatedJobs")
   updatedJobs   Job[]                @relation("UpdatedJobs")
@@ -130,16 +130,16 @@ model Location {
 }
 
 model Job {
-  id                 String    @id @default(uuid())
+  id                 String       @id @default(uuid())
   title              String
-  slug               String    @unique
+  slug               String       @unique
   organizationId     String
   organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  description        String    @db.Text
-  responsibilities   String?   @db.Text
-  requirements       String?   @db.Text
-  eligibility        String?   @db.Text
-  applicationProcess String?   @db.Text
+  description        String       @db.Text
+  responsibilities   String?      @db.Text
+  requirements       String?      @db.Text
+  eligibility        String?      @db.Text
+  applicationProcess String?      @db.Text
   vacancy            Int?
   salary             String?
   experience         String?
@@ -151,14 +151,14 @@ model Job {
   deadline           DateTime
   officialUrl        String?
   applicationUrl     String?
-  status             JobStatus @default(DRAFT)
-  featured           Boolean   @default(false)
+  status             JobStatus    @default(DRAFT)
+  featured           Boolean      @default(false)
   createdById        String
-  createdBy          User      @relation("CreatedJobs", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy          User         @relation("CreatedJobs", fields: [createdById], references: [id], onDelete: Restrict)
   updatedById        String?
-  updatedBy          User?     @relation("UpdatedJobs", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  updatedBy          User?        @relation("UpdatedJobs", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
   categories      JobCategory[]
   educationLevels JobEducation[]
