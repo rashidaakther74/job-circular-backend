@@ -9,6 +9,34 @@ const passwordValidation = z
   .regex(/[0-9]/, "Password must contain at least one number")
   .regex(/[\W_]/, "Password must contain at least one special character");
 
+export const sendRegistrationOtpSchema = z.object({
+  body: z
+    .object({
+      email: z
+        .string()
+        .email("Please provide a valid email address")
+        .toLowerCase()
+        .trim(),
+    })
+    .strict(),
+});
+
+export const verifyRegistrationOtpSchema = z.object({
+  body: z
+    .object({
+      email: z
+        .string()
+        .email("Please provide a valid email address")
+        .toLowerCase()
+        .trim(),
+      otp: z
+        .string()
+        .length(6, "OTP must be exactly 6 digits")
+        .regex(/^\d+$/, "OTP must contain only numbers"),
+    })
+    .strict(),
+});
+
 export const registerSchema = z.object({
   body: z
     .object({
@@ -23,6 +51,7 @@ export const registerSchema = z.object({
         .toLowerCase()
         .trim(),
       password: passwordValidation,
+      registrationToken: z.string().optional(),
     })
     .strict(),
 });

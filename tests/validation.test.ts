@@ -9,7 +9,7 @@ describe('Zod Validation Schemas', () => {
         body: {
           name: 'Rahim Ahmed',
           email: 'rahim@example.com',
-          password: 'securepassword123',
+          password: 'SecurePassword123!',
         },
       };
       const result = registerSchema.safeParse(valid);

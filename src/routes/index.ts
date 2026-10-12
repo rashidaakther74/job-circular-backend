@@ -7,7 +7,6 @@ import userRoutes from "./user.routes";
 import adminRoutes from "./admin.routes";
 import adminJobRoutes from "./admin-job.routes";
 import taxonomyRoutes from "./taxonomy.routes";
-import adminJobRoutes from "./admin-job.routes";
 
 const router = Router();
 

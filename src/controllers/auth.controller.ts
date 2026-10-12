@@ -17,14 +17,55 @@ const getCookieOptions = () => ({
 });
 
 export class AuthController {
+  public static sendRegistrationOtp = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const { email } = req.body;
+      const result = await AuthService.sendRegistrationOtp(email);
+      sendSuccess(res, null, result.message, 200);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static verifyRegistrationOtp = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const { email, otp } = req.body;
+      const result = await AuthService.verifyRegistrationOtp(email, otp);
+      sendSuccess(
+        res,
+        {
+          verified: result.verified,
+          registrationToken: result.registrationToken,
+        },
+        "Email verified successfully.",
+        200,
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
   public static register = async (
     req: Request,
     res: Response,
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const { name, email, password } = req.body;
-      const result = await AuthService.register({ name, email, password });
+      const { name, email, password, registrationToken } = req.body;
+      const result = await AuthService.register({
+        name,
+        email,
+        password,
+        registrationToken,
+      });
 
       // Set Refresh Token in secure HttpOnly cookie
       res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getCookieOptions());
@@ -153,7 +194,11 @@ export class AuthController {
 
       sendSuccess(
         res,
-        { resetToken: result.resetToken },
+        {
+          resetToken: result.resetToken,
+          registrationToken: result.registrationToken,
+          verified: result.verified,
+        },
         "OTP verified successfully.",
         200,
       );
