@@ -8,11 +8,32 @@ import {
   forgotPasswordSchema,
   verifyOtpSchema,
   resetPasswordSchema,
+  sendRegistrationOtpSchema,
+  verifyRegistrationOtpSchema,
 } from "../validations/auth.schema";
 import { authenticate } from "../middleware/auth.middleware";
-import { authLimiter, otpLimiter } from "../middleware/rate-limit.middleware";
+import {
+  authLimiter,
+  otpLimiter,
+  registrationOtpLimiter,
+} from "../middleware/rate-limit.middleware";
 
 const router = Router();
+
+// Registration Flow with Email Verification
+router.post(
+  "/send-registration-otp",
+  registrationOtpLimiter,
+  validate(sendRegistrationOtpSchema),
+  AuthController.sendRegistrationOtp,
+);
+
+router.post(
+  "/verify-registration-otp",
+  authLimiter,
+  validate(verifyRegistrationOtpSchema),
+  AuthController.verifyRegistrationOtp,
+);
 
 router.post(
   "/register",

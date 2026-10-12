@@ -69,10 +69,15 @@
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/register` | Public (Rate Limited) | Register a new user |
+| `POST` | `/api/v1/auth/send-registration-otp` | Public (Rate Limited & 60s cooldown) | Send 6-digit email verification OTP prior to registration |
+| `POST` | `/api/v1/auth/verify-registration-otp` | Public (Rate Limited & lockout) | Verify 6-digit OTP and receive registration token |
+| `POST` | `/api/v1/auth/register` | Public (Rate Limited & Verification Guard) | Complete registration (requires email verified with OTP) |
 | `POST` | `/api/v1/auth/login` | Public (Rate Limited) | Login with email & password |
 | `POST` | `/api/v1/auth/refresh` | Public | Rotate refresh token and get fresh access token |
 | `POST` | `/api/v1/auth/logout` | Public | Revoke refresh token and clear cookie |
+| `POST` | `/api/v1/auth/forgot-password` | Public (Rate Limited) | Send 6-digit OTP for password reset |
+| `POST` | `/api/v1/auth/verify-otp` | Public (Rate Limited) | Verify OTP for password reset or registration |
+| `POST` | `/api/v1/auth/reset-password` | Public (Rate Limited) | Reset account password using verified token |
 | `GET` | `/api/v1/auth/me` | Authenticated | Get current authenticated user details |
 
 ### `POST /api/v1/auth/register`

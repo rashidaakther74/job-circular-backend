@@ -12,7 +12,10 @@ import {
   ConflictError,
   NotFoundError,
   UnauthorizedError,
+  ForbiddenError,
+  BadRequestError,
 } from "../utils/errors";
+import { Role } from "@prisma/client";
 import { env } from "../config/env";
 import { TokenPayload, UserRole } from "../types";
 import { EmailService } from "./email.service";
@@ -21,6 +24,7 @@ export interface RegisterInput {
   name: string;
   email: string;
   password: string;
+  registrationToken?: string;
 }
 
 export interface LoginInput {
@@ -42,27 +46,225 @@ export interface AuthResult {
 }
 
 export class AuthService {
+  /**
+   * Send Registration Verification OTP (Anti-abuse cooldown & rate limited)
+   */
+  public static async sendRegistrationOtp(email: string): Promise<{ message: string }> {
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // 1. Check if user already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (existingUser) {
+      throw new ConflictError(
+        "An account with this email address already exists. Please sign in instead."
+      );
+    }
+
+    // 2. Cooldown check against email bombing / quota exhaustion (60 seconds minimum)
+    const existingOtp = await prisma.otpVerification.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    const COOLDOWN_MS = 60 * 1000;
+    if (existingOtp && Date.now() - existingOtp.lastSentAt.getTime() < COOLDOWN_MS) {
+      const waitSeconds = Math.ceil(
+        (COOLDOWN_MS - (Date.now() - existingOtp.lastSentAt.getTime())) / 1000
+      );
+      throw new BadRequestError(
+        `Please wait ${waitSeconds} seconds before requesting a new verification code.`
+      );
+    }
+
+    // 3. Cryptographically secure 6-digit OTP generation
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = crypto.createHash("sha256").update(otp).digest("hex");
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    // 4. Store hashed OTP in database
+    await prisma.otpVerification.upsert({
+      where: { email: normalizedEmail },
+      update: {
+        otpHash,
+        purpose: "REGISTRATION",
+        expiresAt,
+        failedAttempts: 0,
+        verified: false,
+        verifiedAt: null,
+        lastSentAt: new Date(),
+      },
+      create: {
+        email: normalizedEmail,
+        otpHash,
+        purpose: "REGISTRATION",
+        expiresAt,
+        failedAttempts: 0,
+        verified: false,
+        lastSentAt: new Date(),
+      },
+    });
+
+    // 5. Send Email via Resend
+    await EmailService.sendRegistrationOtp(normalizedEmail, otp);
+
+    return {
+      message: `A 6-digit verification code has been sent to ${normalizedEmail}`,
+    };
+  }
+
+  /**
+   * Verify Registration OTP (with lockout on failed attempts & tamper-proof signed token)
+   */
+  public static async verifyRegistrationOtp(
+    email: string,
+    rawOtp: string
+  ): Promise<{ verified: boolean; registrationToken: string }> {
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const verification = await prisma.otpVerification.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!verification || verification.purpose !== "REGISTRATION") {
+      throw new UnauthorizedError("Invalid or expired verification code");
+    }
+
+    if (verification.expiresAt < new Date()) {
+      throw new UnauthorizedError("Verification code has expired. Please request a new one.");
+    }
+
+    const hashedInput = crypto.createHash("sha256").update(rawOtp.trim()).digest("hex");
+    const isMatch =
+      verification.otpHash.length === hashedInput.length &&
+      crypto.timingSafeEqual(
+        Buffer.from(verification.otpHash, "hex"),
+        Buffer.from(hashedInput, "hex")
+      );
+
+    if (!isMatch) {
+      const newAttempts = verification.failedAttempts + 1;
+
+      // Lockout / purge after 3 failed attempts to prevent brute-forcing
+      if (newAttempts >= 3) {
+        await prisma.otpVerification.delete({
+          where: { email: normalizedEmail },
+        });
+        throw new UnauthorizedError(
+          "Maximum verification attempts exceeded. Please request a new code."
+        );
+      }
+
+      await prisma.otpVerification.update({
+        where: { email: normalizedEmail },
+        data: { failedAttempts: newAttempts },
+      });
+
+      throw new UnauthorizedError("Invalid verification code");
+    }
+
+    // Success: mark as verified
+    await prisma.otpVerification.update({
+      where: { email: normalizedEmail },
+      data: {
+        verified: true,
+        verifiedAt: new Date(),
+        failedAttempts: 0,
+      },
+    });
+
+    // Generate signed, tamper-proof registration token
+    const registrationToken = jwt.sign(
+      { email: normalizedEmail, purpose: "REGISTRATION_VERIFIED" },
+      env.JWT_ACCESS_SECRET,
+      { expiresIn: "15m" }
+    );
+
+    return {
+      verified: true,
+      registrationToken,
+    };
+  }
+
+  /**
+   * Register User (Enforces strict email verification guard to prevent bypass)
+   */
   public static async register(input: RegisterInput): Promise<AuthResult> {
+    const normalizedEmail = input.email.toLowerCase().trim();
+
+    // 1. Check if user already exists
     const existing = await prisma.user.findUnique({
-      where: { email: input.email.toLowerCase() },
+      where: { email: normalizedEmail },
     });
 
     if (existing) {
       throw new ConflictError(
-        "An account with this email address already exists",
+        "An account with this email address already exists. Please sign in instead."
+      );
+    }
+
+    // 2. Anti-Bypass Security Guard: Ensure this email has been verified with OTP
+    let isVerified = false;
+
+    // Check signed token if provided
+    if (input.registrationToken) {
+      try {
+        const decoded = jwt.verify(input.registrationToken, env.JWT_ACCESS_SECRET) as {
+          email?: string;
+          purpose?: string;
+        };
+        if (decoded.email === normalizedEmail && decoded.purpose === "REGISTRATION_VERIFIED") {
+          isVerified = true;
+        }
+      } catch {
+        // Token invalid/expired, fall back to DB verification check
+      }
+    }
+
+    // Check DB verification record
+    if (!isVerified) {
+      const verificationRecord = await prisma.otpVerification.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      const isRecentlyVerified =
+        verificationRecord &&
+        verificationRecord.verified &&
+        verificationRecord.verifiedAt &&
+        Date.now() - verificationRecord.verifiedAt.getTime() < 15 * 60 * 1000;
+
+      if (isRecentlyVerified) {
+        isVerified = true;
+      }
+    }
+
+    if (!isVerified) {
+      throw new ForbiddenError(
+        "Email verification required. Please verify your email with the 6-digit OTP code before completing registration."
       );
     }
 
     const salt = await bcrypt.genSalt(12);
     const passwordHash = await bcrypt.hash(input.password, salt);
 
-    const user = await prisma.user.create({
-      data: {
-        name: input.name.trim(),
-        email: input.email.toLowerCase().trim(),
-        passwordHash,
-        role: "USER",
-      },
+    // 3. Create user and immediately remove the OTP verification record (Anti-Replay)
+    const user = await prisma.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          name: input.name.trim(),
+          email: normalizedEmail,
+          passwordHash,
+          role: Role.USER,
+        },
+      });
+
+      // Purge used OTP verification record to prevent reuse
+      await tx.otpVerification.deleteMany({
+        where: { email: normalizedEmail },
+      });
+
+      return newUser;
     });
 
     const payload: TokenPayload = {
@@ -259,6 +461,15 @@ export class AuthService {
     // To prevent user enumeration, always return success even if user not found
     if (!user) return;
 
+    // Cooldown check: prevent email spamming if an OTP was issued within the last 60 seconds
+    const COOLDOWN_MS = 60 * 1000;
+    if (
+      user.resetOtpExpiry &&
+      user.resetOtpExpiry.getTime() - Date.now() > 10 * 60 * 1000 - COOLDOWN_MS
+    ) {
+      return;
+    }
+
     // Generate cryptographically secure 6-digit OTP
     const otp = crypto.randomInt(100000, 1000000).toString();
     const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
@@ -279,63 +490,85 @@ export class AuthService {
   public static async verifyOtp(
     email: string,
     rawOtp: string,
-  ): Promise<{ resetToken: string }> {
+  ): Promise<{ resetToken?: string; registrationToken?: string; verified: boolean }> {
+    const normalizedEmail = email.toLowerCase().trim();
     const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { email: normalizedEmail },
     });
 
-    if (!user || !user.resetOtp || !user.resetOtpExpiry) {
-      throw new UnauthorizedError("Invalid or expired OTP");
-    }
-
-    if (user.resetOtpExpiry < new Date()) {
-      throw new UnauthorizedError("Invalid or expired OTP");
-    }
-
-    const hashedOtp = crypto.createHash("sha256").update(rawOtp).digest("hex");
-
-    if (user.resetOtp !== hashedOtp) {
-      const newAttempts = user.otpFailedAttempts + 1;
-
-      if (newAttempts >= 3) {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            resetOtp: null,
-            resetOtpExpiry: null,
-            otpFailedAttempts: 0,
-          },
-        });
-        throw new UnauthorizedError(
-          "Maximum OTP attempts reached. Please request a new OTP.",
-        );
+    // If user exists and has a resetOtp, process password reset verification
+    if (user && user.resetOtp && user.resetOtpExpiry) {
+      if (user.resetOtpExpiry < new Date()) {
+        throw new UnauthorizedError("Invalid or expired OTP");
       }
 
+      const hashedOtp = crypto.createHash("sha256").update(rawOtp.trim()).digest("hex");
+      const isMatch =
+        user.resetOtp.length === hashedOtp.length &&
+        crypto.timingSafeEqual(
+          Buffer.from(user.resetOtp, "hex"),
+          Buffer.from(hashedOtp, "hex")
+        );
+
+      if (!isMatch) {
+        const newAttempts = user.otpFailedAttempts + 1;
+
+        if (newAttempts >= 3) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              resetOtp: null,
+              resetOtpExpiry: null,
+              otpFailedAttempts: 0,
+            },
+          });
+          throw new UnauthorizedError(
+            "Maximum OTP attempts reached. Please request a new OTP.",
+          );
+        }
+
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { otpFailedAttempts: newAttempts },
+        });
+        throw new UnauthorizedError("Invalid or expired OTP");
+      }
+
+      // Success, reset attempts and nullify OTP to prevent reuse
       await prisma.user.update({
         where: { id: user.id },
-        data: { otpFailedAttempts: newAttempts },
+        data: {
+          resetOtp: null,
+          resetOtpExpiry: null,
+          otpFailedAttempts: 0,
+        },
       });
-      throw new UnauthorizedError("Invalid or expired OTP");
+
+      // Generate a short-lived, single-use JWT bound to the user's current passwordHash
+      const resetToken = jwt.sign(
+        { userId: user.id, email: user.email },
+        env.JWT_ACCESS_SECRET + user.passwordHash,
+        { expiresIn: "15m" },
+      );
+
+      return { resetToken, verified: true };
     }
 
-    // Success, reset attempts and nullify OTP to prevent reuse
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        resetOtp: null,
-        resetOtpExpiry: null,
-        otpFailedAttempts: 0,
-      },
+    // Otherwise, check if there is an active registration OTP verification
+    const pendingVerification = await prisma.otpVerification.findUnique({
+      where: { email: normalizedEmail },
     });
 
-    // Generate a short-lived, single-use JWT bound to the user's current passwordHash
-    const resetToken = jwt.sign(
-      { userId: user.id, email: user.email },
-      env.JWT_ACCESS_SECRET + user.passwordHash,
-      { expiresIn: "15m" },
-    );
+    if (pendingVerification && pendingVerification.purpose === "REGISTRATION") {
+      const result = await this.verifyRegistrationOtp(normalizedEmail, rawOtp);
+      return {
+        registrationToken: result.registrationToken,
+        resetToken: result.registrationToken,
+        verified: true,
+      };
+    }
 
-    return { resetToken };
+    throw new UnauthorizedError("Invalid or expired OTP");
   }
 
   public static async resetPassword(
