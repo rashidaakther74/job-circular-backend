@@ -25,6 +25,14 @@ const envSchema = z.object({
   STORAGE_REGION: z.string().optional().default('auto'),
   RESEND_API_KEY: z.string().optional().default(''),
   EMAIL_FROM: z.string().optional().default('no-reply@jobs.com.bd'),
+  SMTP_HOST: z.string().optional().default('smtp.gmail.com'),
+  SMTP_PORT: z
+    .string()
+    .optional()
+    .default('465')
+    .transform((val) => parseInt(val, 10)),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
   ADMIN_NAME: z.string().optional().default('System Administrator'),
   ADMIN_EMAIL: z.string().email().optional().default('admin@jobcircular.gov.bd'),
   ADMIN_PASSWORD: z.string().optional().default('AdminPassword123!'),
