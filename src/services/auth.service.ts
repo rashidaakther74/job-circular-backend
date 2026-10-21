@@ -610,6 +610,9 @@ export class AuthService {
         where: { id: user.id },
         data: {
           passwordHash,
+          resetOtp: null,
+          resetOtpExpiry: null,
+          otpFailedAttempts: 0,
         },
       }),
       // Revoke all existing refresh tokens

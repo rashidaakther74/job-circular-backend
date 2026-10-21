@@ -1,4 +1,5 @@
 import { Role, Prisma } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../config/database';
 import { BadRequestError, NotFoundError } from '../utils/errors';
 import { formatPagination, getPaginationParams, RawPaginationQuery } from '../utils/pagination';
@@ -51,6 +52,57 @@ export class UserService {
     });
 
     return user;
+  }
+
+  public static async updatePassword(
+    userId: string,
+    data: { oldPassword: string; newPassword: string }
+  ) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+
+    const isMatch = await bcrypt.compare(data.oldPassword, user.passwordHash);
+    if (!isMatch) {
+      throw new BadRequestError('Current password is incorrect');
+    }
+
+    const isSamePassword = await bcrypt.compare(data.newPassword, user.passwordHash);
+    if (isSamePassword) {
+      throw new BadRequestError('New password cannot be the same as your current password');
+    }
+
+    const salt = await bcrypt.genSalt(12);
+    const passwordHash = await bcrypt.hash(data.newPassword, salt);
+
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          resetOtp: null,
+          resetOtpExpiry: null,
+          otpFailedAttempts: 0,
+        },
+      }),
+      prisma.refreshToken.updateMany({
+        where: { userId },
+        data: { revoked: true },
+      }),
+    ]);
+
+    await AuditService.log({
+      userId,
+      action: 'USER_PASSWORD_CHANGED',
+      entity: 'User',
+      entityId: userId,
+    });
+
+    return { success: true, message: 'Password updated successfully' };
   }
 
   public static async getAllUsers(

@@ -109,8 +109,14 @@ export const verifyOtpSchema = z.object({
 export const resetPasswordSchema = z.object({
   body: z
     .object({
-      resetToken: z.string().min(1, "Reset token is required"),
+      resetToken: z.string().min(1, "Reset token is required").optional(),
+      token: z.string().min(1).optional(),
       newPassword: passwordValidation,
+      email: z.string().optional(),
+      otp: z.string().optional(),
     })
-    .strict(),
+    .refine((data) => !!(data.resetToken || data.token), {
+      message: "Reset token is required",
+      path: ["resetToken"],
+    }),
 });
