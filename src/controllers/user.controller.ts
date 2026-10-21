@@ -31,4 +31,18 @@ export class UserController {
       next(error);
     }
   };
+
+  public static updatePassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) throw new UnauthorizedError();
+      const result = await UserService.updatePassword(req.user.id, req.body);
+      sendSuccess(res, null, result.message);
+    } catch (error) {
+      next(error);
+    }
+  };
 }

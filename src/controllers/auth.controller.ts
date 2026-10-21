@@ -213,7 +213,8 @@ export class AuthController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const { resetToken, newPassword } = req.body;
+      const resetToken = req.body.resetToken || req.body.token;
+      const { newPassword } = req.body;
       await AuthService.resetPassword(resetToken, newPassword);
 
       // Also clear cookies to force re-login just to be fully secure across devices
