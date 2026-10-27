@@ -187,4 +187,79 @@ export class EmailService {
       htmlTemplate
     );
   }
+
+  /**
+   * Send Job Alert Email when a matching job circular is published
+   */
+  public static async sendJobAlertEmail(
+    to: string,
+    userName: string,
+    job: {
+      id: string;
+      title: string;
+      slug: string;
+      organizationName?: string;
+      vacancy?: number | null;
+      salary?: string | null;
+      deadline: Date | string;
+    }
+  ): Promise<void> {
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+    const jobUrl = `${frontendUrl}/jobs/${job.slug || job.id}`;
+    const deadlineFormatted = new Date(job.deadline).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    const htmlTemplate = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <span style="background-color: #dbeafe; color: #1d4ed8; padding: 4px 12px; border-radius: 9999px; font-size: 12px; font-weight: bold; text-transform: uppercase;">
+          New Job Match Alert
+        </span>
+        <h2 style="color: #0f172a; margin: 12px 0 6px 0; font-size: 22px;">Matching Job Circular Published!</h2>
+        <p style="color: #64748b; margin: 0; font-size: 14px;">Bangladesh Job Circular Portal</p>
+      </div>
+
+      <p style="color: #334155; font-size: 15px; line-height: 1.6;">
+        Hello <strong>${userName}</strong>,
+      </p>
+      <p style="color: #334155; font-size: 15px; line-height: 1.6;">
+        A new job circular matching your preferred job categories or keywords has just been published on our portal:
+      </p>
+
+      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0;">
+        <h3 style="color: #1e293b; margin: 0 0 8px 0; font-size: 18px;">${job.title}</h3>
+        ${job.organizationName ? `<p style="color: #475569; margin: 0 0 12px 0; font-size: 14px; font-weight: 600;">🏢 ${job.organizationName}</p>` : ''}
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #64748b;">
+          ${job.vacancy ? `<tr><td style="padding: 4px 0;">👥 <strong>Vacancy:</strong></td><td style="color: #1e293b; padding: 4px 0;">${job.vacancy} position(s)</td></tr>` : ''}
+          ${job.salary ? `<tr><td style="padding: 4px 0;">💰 <strong>Salary:</strong></td><td style="color: #1e293b; padding: 4px 0;">${job.salary}</td></tr>` : ''}
+          <tr><td style="padding: 4px 0;">⏰ <strong>Application Deadline:</strong></td><td style="color: #dc2626; font-weight: 600; padding: 4px 0;">${deadlineFormatted}</td></tr>
+        </table>
+      </div>
+
+      <div style="text-align: center; margin: 28px 0;">
+        <a href="${jobUrl}" style="background-color: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 6px; font-weight: bold; font-size: 15px; display: inline-block;">
+          View Job Circular & Apply
+        </a>
+      </div>
+
+      <p style="color: #94a3b8; font-size: 12px; line-height: 1.5; margin-top: 24px;">
+        You received this notification because this job matches your saved Job Categories or Keywords preferences. You can update your preferences anytime from your profile dashboard.
+      </p>
+
+      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
+      <p style="color: #94a3b8; font-size: 12px; text-align: center; margin: 0;">
+        &copy; ${new Date().getFullYear()} Bangladesh Job Circular Portal. All rights reserved.
+      </p>
+    </div>
+    `;
+
+    await this.dispatch(
+      to,
+      `New Job Alert: ${job.title}`,
+      htmlTemplate
+    );
+  }
 }

@@ -7,6 +7,7 @@ import userRoutes from "./user.routes";
 import adminRoutes from "./admin.routes";
 import adminJobRoutes from "./admin-job.routes";
 import taxonomyRoutes from "./taxonomy.routes";
+import notificationRoutes from "./notification.routes";
 
 const router = Router();
 
@@ -15,6 +16,7 @@ router.use("/jobs", jobRoutes);
 router.use("/organizations", organizationRoutes);
 router.use("/applications", applicationRoutes);
 router.use("/users", userRoutes);
+router.use("/notifications", notificationRoutes);
 router.use("/admin/jobs", adminJobRoutes);
 router.use("/admin", adminRoutes);
 

@@ -78,8 +78,12 @@ model User {
   savedJobs     SavedJob[]
   applications  ApplicationTracker[]
   refreshTokens RefreshToken[]
-  auditLogs     AuditLog[]
-  jobViews      JobView[]
+  auditLogs           AuditLog[]
+  jobViews            JobView[]
+  preferredCategories UserJobCategory[]
+  preferredKeywords   UserKeyword[]
+  pushSubscriptions   PushSubscription[]
+  notifications       Notification[]
 
   @@index([email])
   @@index([role])
@@ -122,7 +126,8 @@ model Category {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  jobs JobCategory[]
+  jobs             JobCategory[]
+  preferredByUsers UserJobCategory[]
 
   @@index([slug])
 }
@@ -189,6 +194,7 @@ model Job {
   savedBy         SavedJob[]
   applications    ApplicationTracker[]
   views           JobView[]
+  notifications   Notification[]
 
   @@index([status])
   @@index([deadline])
@@ -258,16 +264,21 @@ model SavedJob {
 }
 
 model ApplicationTracker {
-  id        String            @id @default(uuid())
-  userId    String
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  jobId     String
-  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  status    ApplicationStatus @default(SAVED)
-  notes     String?           @db.Text
-  examDate  DateTime?
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  id                  String            @id @default(uuid())
+  userId              String
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId               String
+  job                 Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  status              ApplicationStatus @default(SAVED)
+  applicationUsername String?
+  applicationPassword String?           @db.Text
+  rollNumber          String?
+  admitCardUrl        String?           @db.Text
+  paymentTrxId        String?
+  notes               String?           @db.Text
+  examDate            DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   @@unique([userId, jobId])
   @@index([userId])
@@ -301,5 +312,62 @@ model AuditLog {
 
   @@index([userId])
   @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model UserJobCategory {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([userId, categoryId])
+  @@index([userId])
+  @@index([categoryId])
+}
+
+model UserKeyword {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyword   String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, keyword])
+  @@index([userId])
+  @@index([keyword])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String    @db.Text
+  type      String    @default("JOB_ALERT")
+  jobId     String?
+  job       Job?      @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  actionUrl String?
+  isRead    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([userId])
+  @@index([isRead])
   @@index([createdAt])
 }

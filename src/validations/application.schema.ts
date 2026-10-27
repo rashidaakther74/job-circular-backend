@@ -1,5 +1,22 @@
 import { z } from 'zod';
 
+const optionalText = (max = 255) =>
+  z
+    .string()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((val) => (val === '' ? null : val));
+
+const optionalUrl = z
+  .string()
+  .max(2000)
+  .url('Admit Card Link must be a valid URL')
+  .optional()
+  .nullable()
+  .or(z.literal(''))
+  .transform((val) => (val === '' ? null : val));
+
 export const createApplicationSchema = z.object({
   body: z.object({
     jobId: z.string().uuid('Job ID must be a valid UUID'),
@@ -14,8 +31,19 @@ export const createApplicationSchema = z.object({
         'REJECTED',
       ])
       .default('SAVED'),
-    notes: z.string().max(2000).optional().nullable(),
-    examDate: z.string().datetime({ message: 'Exam date must be a valid ISO datetime' }).optional().nullable(),
+    applicationUsername: optionalText(150),
+    applicationPassword: optionalText(255),
+    rollNumber: optionalText(150),
+    admitCardUrl: optionalUrl,
+    paymentTrxId: optionalText(150),
+    notes: z.string().max(3000).optional().nullable(),
+    examDate: z
+      .string()
+      .datetime({ message: 'Exam date must be a valid ISO datetime' })
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val === '' ? null : val)),
   }),
 });
 
@@ -35,7 +63,18 @@ export const updateApplicationSchema = z.object({
         'REJECTED',
       ])
       .optional(),
-    notes: z.string().max(2000).optional().nullable(),
-    examDate: z.string().datetime({ message: 'Exam date must be a valid ISO datetime' }).optional().nullable(),
+    applicationUsername: optionalText(150),
+    applicationPassword: optionalText(255),
+    rollNumber: optionalText(150),
+    admitCardUrl: optionalUrl,
+    paymentTrxId: optionalText(150),
+    notes: z.string().max(3000).optional().nullable(),
+    examDate: z
+      .string()
+      .datetime({ message: 'Exam date must be a valid ISO datetime' })
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val === '' ? null : val)),
   }),
 });

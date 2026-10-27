@@ -36,6 +36,15 @@ const envSchema = z.object({
   ADMIN_NAME: z.string().optional().default('System Administrator'),
   ADMIN_EMAIL: z.string().email().optional().default('admin@jobcircular.gov.bd'),
   ADMIN_PASSWORD: z.string().optional().default('AdminPassword123!'),
+  VAPID_PUBLIC_KEY: z
+    .string()
+    .optional()
+    .default('BNLxTR69mKVL_siANgXX8chEca5MYTyLUtf3-JPzkenVHJ3jeVp2Qg6BPEkjZE2W963WYxMGAshxtQrgxedchWA'),
+  VAPID_PRIVATE_KEY: z
+    .string()
+    .optional()
+    .default('so-cHAsAO0zn1k6mTH1-vCXBSxXJx9FMmtrkKagesKc'),
+  VAPID_SUBJECT: z.string().optional().default('mailto:admin@jobcircular.gov.bd'),
 });
 
 const parseEnv = () => {
