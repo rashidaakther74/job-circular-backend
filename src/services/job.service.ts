@@ -6,6 +6,7 @@ import { formatPagination, getPaginationParams, RawPaginationQuery } from '../ut
 import { getJobAvailabilityStatus, isClosingSoon } from '../utils/deadline';
 import { hashIpAddress } from '../utils/url';
 import { AuditService } from './audit.service';
+import { JobMatchService } from './job-match.service';
 import { AttachmentTypeValue } from '../types';
 
 export interface CreateJobInput {
@@ -531,6 +532,12 @@ export class JobService {
       metadata: { title: job.title, slug: job.slug, status: job.status },
     });
 
+    if (job.status === 'PUBLISHED') {
+      JobMatchService.matchAndNotifyJob(job.id).catch((err) => {
+        console.error(`⚠️ Job match notification background error for job ${job.id}:`, err);
+      });
+    }
+
     return this.formatJob(job);
   }
 
@@ -722,6 +729,10 @@ export class JobService {
       entity: 'Job',
       entityId: id,
       metadata: { title: updated.title, publishedAt: updated.publishedAt },
+    });
+
+    JobMatchService.matchAndNotifyJob(id).catch((err) => {
+      console.error(`⚠️ Job match notification background error for job ${id}:`, err);
     });
 
     return this.formatJob(updated);

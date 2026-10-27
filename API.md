@@ -170,13 +170,20 @@ Each job contains dynamic computed fields:
 
 ## 6. User Profile & Personal Application Tracker
 
-### 6.1 Profile (`/api/v1/users`)
+### 6.1 Profile & Personalization (`/api/v1/users`)
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | `GET` | `/api/v1/users/me` | Authenticated | Get current profile |
 | `PATCH` | `/api/v1/users/me` | Authenticated | Update name or profile image |
 | `GET` | `/api/v1/users/me/saved-jobs`| Authenticated | Get user's bookmarked circulars |
 | `GET` | `/api/v1/users/me/applications`| Authenticated | Get user's tracked job applications |
+| `GET` | `/api/v1/users/me/preferences` | Authenticated | Get user's preferred categories and keywords |
+| `PUT` | `/api/v1/users/me/preferences` | Authenticated | Atomically replace preferred categories and keywords |
+| `POST` | `/api/v1/users/me/keywords` | Authenticated | Add a single keyword to user preferences |
+| `DELETE` | `/api/v1/users/me/keywords` | Authenticated | Remove a keyword from user preferences |
+| `POST` | `/api/v1/users/me/categories/:categoryId` | Authenticated | Add a category to user preferences |
+| `DELETE` | `/api/v1/users/me/categories/:categoryId` | Authenticated | Remove a category from user preferences |
+| `GET` | `/api/v1/users/me/personalized-jobs` | Authenticated | Get personalized job feed matching user categories & keywords |
 
 ### 6.2 Application Tracker (`/api/v1/applications`)
 | Method | Endpoint | Access | Description |
@@ -189,6 +196,122 @@ Each job contains dynamic computed fields:
 
 **Allowed Tracker Statuses**:
 `SAVED`, `APPLIED`, `EXAM_SCHEDULED`, `EXAM_COMPLETED`, `RESULT_PUBLISHED`, `SELECTED`, `REJECTED`
+
+#### `POST /api/v1/applications` & `PATCH /api/v1/applications/:id` Payload Fields
+| Field | Type | Description |
+|---|---|---|
+| `jobId` | String (UUID) | ID of the job circular (required for POST) |
+| `status` | Enum | One of the allowed application statuses (default `SAVED`) |
+| `applicationUsername` | String (max 150) | User ID / Roll Number / Registration ID on employer portal |
+| `applicationPassword` | String (max 255) | External portal password (Encrypted at rest using AES-256-GCM) |
+| `rollNumber` | String (max 150) | Exam roll / index number |
+| `admitCardUrl` | String (URL) | Link to download the official admit card |
+| `paymentTrxId` | String (max 150) | Payment transaction ID (e.g. bKash, Nagad, Teletalk SMS) |
+| `notes` | String (max 3000) | Personal candidate diary notes |
+| `examDate` | String (ISO 8601) | Scheduled exam/viva datetime |
+
+*Note: For security, `applicationPassword` is encrypted using AES-256-GCM at rest in PostgreSQL, and decrypted only when requested by the authenticated owner.*
+
+### 6.3 Preferences & Personalization Details
+#### `PUT /api/v1/users/me/preferences` Payload
+```json
+{
+  "categoryIds": ["c4a3b8d1-1234-5678-90ab-cdef12345678"],
+  "keywords": ["Bank Job", "Officer", "BCS Cadre", "Software Engineer"]
+}
+```
+*Keywords are automatically trimmed, excess spaces collapsed, and deduplicated case-insensitively.*
+
+#### `POST /api/v1/users/me/keywords` & `DELETE /api/v1/users/me/keywords` Payload
+```json
+{
+  "keyword": "Senior Developer"
+}
+```
+
+#### `GET /api/v1/users/me/personalized-jobs` Response Format
+```json
+{
+  "success": true,
+  "message": "Personalized jobs retrieved successfully",
+  "data": [
+    {
+      "id": "job-uuid",
+      "title": "Senior Software Engineer",
+      "organization": { "name": "Bangladesh Bank" },
+      "availabilityStatus": "OPEN",
+      "isClosingSoon": false,
+      "isSaved": false,
+      "categories": [ ... ]
+    }
+  ],
+  "hasPreferences": true,
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 5,
+    "totalPages": 1
+  }
+}
+```
+*If a user has not set any categories or keywords yet, `hasPreferences` will be `false`, and the latest active published jobs will be returned as discovery suggestions.*
+
+### 6.4 Notifications & Web Push Alerts (`/api/v1/notifications`)
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/notifications/vapid-public-key` | Public | Get public VAPID key for browser push registration |
+| `POST` | `/api/v1/notifications/push/subscribe` | Authenticated | Register or update browser push subscription |
+| `POST` | `/api/v1/notifications/push/unsubscribe` | Authenticated | Unregister browser push subscription |
+| `GET` | `/api/v1/notifications` | Authenticated | List in-app notifications (`page`, `limit`, `unreadOnly`) |
+| `PATCH` | `/api/v1/notifications/read-all` | Authenticated | Mark all notifications as read |
+| `PATCH` | `/api/v1/notifications/:id/read` | Authenticated | Mark single notification as read |
+
+#### `POST /api/v1/notifications/push/subscribe` Payload
+```json
+{
+  "endpoint": "https://fcm.googleapis.com/fcm/send/...",
+  "keys": {
+    "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QT9P04q8ioNxW1ec31U3GTU2Bp-eukOjIbF35DmnoY",
+    "auth": "tBHItJI5svbpez7KI4CCXg"
+  },
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0"
+}
+```
+
+#### `GET /api/v1/notifications` Response Format
+```json
+{
+  "success": true,
+  "message": "Notifications retrieved successfully",
+  "data": [
+    {
+      "id": "notif-uuid",
+      "title": "New Job Match: Senior Software Engineer",
+      "message": "Bangladesh Bank has published \"Senior Software Engineer\" matching your preferences.",
+      "type": "JOB_ALERT",
+      "actionUrl": "/jobs/senior-software-engineer-123",
+      "isRead": false,
+      "createdAt": "2026-10-27T12:00:00.000Z",
+      "job": {
+        "id": "job-uuid",
+        "title": "Senior Software Engineer",
+        "slug": "senior-software-engineer-123",
+        "organization": {
+          "name": "Bangladesh Bank",
+          "logo": "https://..."
+        }
+      }
+    }
+  ],
+  "unreadCount": 3,
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 15,
+    "totalPages": 1
+  }
+}
+```
 
 ---
 

@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
 import { createUniqueSlug } from '../utils/slug';
 import { NotFoundError } from '../utils/errors';
+import { JobMatchService } from './job-match.service';
 
 export const createJob = async (data: any, userId: string) => {
   const { categoryIds, locationIds, educationLevelIds, ...jobData } = data;
@@ -58,6 +59,12 @@ export const createJob = async (data: any, userId: string) => {
 
     return job;
   });
+
+  if (newJob.status === 'PUBLISHED') {
+    JobMatchService.matchAndNotifyJob(newJob.id).catch((err) => {
+      console.error(`⚠️ Job match notification background error for job ${newJob.id}:`, err);
+    });
+  }
 
   return newJob;
 };
@@ -131,6 +138,12 @@ export const updateJob = async (id: string, data: any, userId: string) => {
 
     return job;
   });
+
+  if (updatedJob.status === 'PUBLISHED' && existingJob.status !== 'PUBLISHED') {
+    JobMatchService.matchAndNotifyJob(updatedJob.id).catch((err) => {
+      console.error(`⚠️ Job match notification background error for job ${updatedJob.id}:`, err);
+    });
+  }
 
   return updatedJob;
 };
