@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { JobService } from '../services/job.service';
 import { UserService } from '../services/user.service';
 import { sendPaginated, sendSuccess } from '../utils/response';
-import { UnauthorizedError } from '../utils/errors';
+import { UnauthorizedError, BadRequestError } from '../utils/errors';
 
 export class AdminController {
   // === JOB OPERATIONS ===
@@ -211,6 +211,26 @@ export class AdminController {
         req.user.id
       );
       sendSuccess(res, user, 'User status updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static deleteUser = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) throw new UnauthorizedError();
+
+  
+      if (req.user.id === req.params.id) {
+        throw new BadRequestError('You cannot delete your own account');
+      }
+
+      const result = await UserService.deleteUser(req.params.id, req.user.id);
+      sendSuccess(res, result, 'User deleted successfully');
     } catch (error) {
       next(error);
     }
