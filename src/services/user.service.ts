@@ -269,7 +269,6 @@ export class UserService {
       },
     });
 
-    // If deactivated, revoke all active refresh tokens for security
     if (!isActive) {
       await prisma.refreshToken.updateMany({
         where: { userId: targetUserId },
@@ -286,5 +285,48 @@ export class UserService {
     });
 
     return updatedUser;
+  }
+
+  public static async deleteUser(targetUserId: string, adminUserId: string) {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundError('User not found');
+    }
+
+    if (targetUser.role === 'ADMIN') {
+      const activeAdminCount = await prisma.user.count({
+        where: { role: 'ADMIN', isActive: true },
+      });
+
+      if (activeAdminCount <= 1) {
+        throw new BadRequestError('Action denied: Cannot delete the last active System Administrator.');
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      const client = tx as any;
+
+     
+      if (client.refreshToken) {
+        await client.refreshToken.deleteMany({ where: { userId: targetUserId } });
+      }
+
+      await tx.user.delete({
+        where: { id: targetUserId },
+      });
+    });
+
+    await AuditService.log({
+      userId: adminUserId,
+      action: 'USER_DELETED',
+      entity: 'User',
+      entityId: targetUserId,
+      metadata: { deletedUserEmail: targetUser.email, deletedUserName: targetUser.name },
+    });
+
+    return { id: targetUserId, email: targetUser.email };
   }
 }
