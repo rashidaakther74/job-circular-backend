@@ -28,6 +28,7 @@ export class PreferenceService {
 
     return {
       categories: userCategories.map((uc) => uc.category),
+      categoryIds: userCategories.map((uc) => uc.categoryId),
       keywords: userKeywords.map((uk) => uk.keyword),
     };
   }
