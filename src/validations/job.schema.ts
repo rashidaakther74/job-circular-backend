@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sanitizeRichText } from '../utils/sanitize';
 
 const optionalUrl = z
   .string()
@@ -7,17 +8,49 @@ const optionalUrl = z
   .or(z.literal(''))
   .transform((val) => (val === '' ? undefined : val));
 
+const richTextField = (minLen = 0, isRequired = false) => {
+  let schema = z.string().max(50000, 'Content cannot exceed 50,000 characters');
+
+  if (isRequired && minLen > 0) {
+    schema = schema.min(minLen, `Content must be at least ${minLen} characters long`);
+  }
+
+  return schema
+    .transform((val) => sanitizeRichText(val))
+    .refine((val) => !isRequired || val.length >= minLen, {
+      message: `Content after sanitization must be at least ${minLen} characters long`,
+    });
+};
+
+const optionalRichTextWithMin = (minLen = 10) =>
+  z
+    .string()
+    .max(50000, 'Content cannot exceed 50,000 characters')
+    .optional()
+    .transform((val) => (val !== undefined ? sanitizeRichText(val) : undefined))
+    .refine((val) => val === undefined || val.length >= minLen, {
+      message: `Content after sanitization must be at least ${minLen} characters long`,
+    });
+
+const optionalRichTextField = () =>
+  z
+    .string()
+    .max(50000, 'Content cannot exceed 50,000 characters')
+    .optional()
+    .nullable()
+    .transform((val) => (val ? sanitizeRichText(val) : val === null ? null : undefined));
+
 export const createJobSchema = z.object({
   body: z
     .object({
       title: z.string().min(3, 'Title must be at least 3 characters long').max(255),
       slug: z.string().optional(),
       organizationId: z.string().uuid('Organization ID must be a valid UUID'),
-      description: z.string().min(10, 'Description must be at least 10 characters long'),
-      responsibilities: z.string().optional(),
-      requirements: z.string().optional(),
-      eligibility: z.string().optional(),
-      applicationProcess: z.string().optional(),
+      description: richTextField(10, true),
+      responsibilities: optionalRichTextField(),
+      requirements: optionalRichTextField(),
+      eligibility: optionalRichTextField(),
+      applicationProcess: optionalRichTextField(),
       vacancy: z.number().int().positive('Vacancy must be a positive integer').optional().nullable(),
       salary: z.string().max(100).optional().nullable(),
       experience: z.string().max(200).optional().nullable(),
@@ -66,11 +99,11 @@ export const updateJobSchema = z.object({
       title: z.string().min(3).max(255).optional(),
       slug: z.string().optional(),
       organizationId: z.string().uuid().optional(),
-      description: z.string().min(10).optional(),
-      responsibilities: z.string().optional().nullable(),
-      requirements: z.string().optional().nullable(),
-      eligibility: z.string().optional().nullable(),
-      applicationProcess: z.string().optional().nullable(),
+      description: optionalRichTextWithMin(10),
+      responsibilities: optionalRichTextField(),
+      requirements: optionalRichTextField(),
+      eligibility: optionalRichTextField(),
+      applicationProcess: optionalRichTextField(),
       vacancy: z.number().int().positive().optional().nullable(),
       salary: z.string().max(100).optional().nullable(),
       experience: z.string().max(200).optional().nullable(),

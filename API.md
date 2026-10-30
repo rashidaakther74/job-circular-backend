@@ -357,3 +357,27 @@ Each job contains dynamic computed fields:
 | `GET` | `/api/v1/admin/users/:id` | `ADMIN` | Get user details |
 | `PATCH` | `/api/v1/admin/users/:id/role` | `ADMIN` | Change role (`USER`, `EDITOR`, `ADMIN`) with last-admin guard |
 | `PATCH` | `/api/v1/admin/users/:id/status` | `ADMIN` | Activate/deactivate user and revoke sessions |
+
+### 7.6 Rich Text Content Formatting & Enterprise XSS Sanitization Engine
+
+Job circular content fields (`description`, `responsibilities`, `requirements`, `eligibility`, and `applicationProcess`) support HTML rich text formatting with automatic enterprise sanitization:
+
+#### Supported HTML Tags & Attributes
+- **Headings**: `<h1>`, `<h2>`, `<h3>`, `<h4>`, `<h5>`, `<h6>`
+- **Blocks & Containers**: `<p>`, `<div>`, `<blockquote>`, `<pre>`, `<code>`, `<hr>`, `<br>`
+- **Lists**: `<ul>`, `<ol>`, `<li>`
+- **Typography & Formatting**: `<b>`, `<i>`, `<strong>`, `<em>`, `<u>`, `<s>`, `<strike>`, `<del>`, `<mark>`, `<small>`, `<sub>`, `<sup>`, `<span>`
+- **Tables (Quota Breakdown, Pay Scales, Grade Distributions)**:
+  - `<table>`, `<thead>`, `<tbody>`, `<tfoot>`, `<tr>`, `<th>`, `<td>`
+  - Attributes: `border`, `cellpadding`, `cellspacing`, `colspan`, `rowspan`, `align`, `valign`, `class`
+- **Hyperlinks**:
+  - `<a>` with allowed schemes: `http`, `https`, `mailto`, `tel`
+  - Anti-Tabnabbing & Anti-Phishing: `target="_blank"` and `rel="noopener noreferrer nofollow"` are automatically injected into all links.
+
+#### Security & Quality Guarantees
+1. **Stored XSS Elimination**: All `<script>`, `<iframe>`, `<style>`, `<embed>`, `<object>`, and inline event handlers (`onload`, `onerror`, `onclick`, `onmouseover`, etc.) are stripped completely.
+2. **Pseudo-Scheme Blocking**: Pseudo-protocols like `javascript:` and `data:` in `href` attributes are automatically stripped.
+3. **Control Character Stripping**: Invisible control bytes (`\u0000-\u0008`, `\u000B-\u000C`, `\u000E-\u001F`) are stripped before parsing to prevent parser evasion.
+4. **Length Bounding**: Maximum 50,000 characters per rich text field. The `description` field is validated to ensure at least 10 characters remain after sanitization.
+5. **Search Indexing & Match Cleanliness**: Search indexing and automated notification match algorithms strip HTML tags using `stripHtml` to prevent markup tags from causing false-positive user keyword matches.
+6. **Bangla / Unicode Preserved**: Full UTF-8 support for Bengali circulars without encoding anomalies.

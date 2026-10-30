@@ -56,7 +56,12 @@ export class NotificationController {
       res.status(200).json({
         success: true,
         message: 'Notifications retrieved successfully',
-        data: result.notifications,
+        data: {
+          notifications: result.notifications,
+          unreadCount: result.unreadCount,
+          pagination: result.pagination,
+        },
+        notifications: result.notifications,
         unreadCount: result.unreadCount,
         pagination: result.pagination,
       });

@@ -1,12 +1,13 @@
 import { prisma } from '../config/database';
 import { EmailService } from './email.service';
 import { NotificationService } from './notification.service';
+import { stripHtml } from '../utils/sanitize';
 
 export class JobMatchService {
   /**
    * Matches a published job circular with user preferences (categories & keywords)
    * and sends In-App notifications, Web Push, and Email alerts.
-   * Hardened against duplicate alert spam and optimized for high-volume keyword matching.
+   * Hardened against duplicate alert spam, strips HTML markup for accurate keyword matching.
    */
   public static async matchAndNotifyJob(jobId: string): Promise<{ matchedCount: number }> {
     const job = await prisma.job.findUnique({
@@ -26,7 +27,10 @@ export class JobMatchService {
     }
 
     const categoryIds = job.categories.map((c) => c.categoryId);
-    const searchableText = `${job.title} ${job.description} ${job.requirements || ''} ${job.responsibilities || ''}`.toLowerCase();
+    const plainDesc = stripHtml(job.description);
+    const plainReq = stripHtml(job.requirements || '');
+    const plainResp = stripHtml(job.responsibilities || '');
+    const searchableText = `${job.title} ${plainDesc} ${plainReq} ${plainResp}`.toLowerCase();
 
     // 1. Find users who subscribed to any of this job's categories
     const categoryMatches = categoryIds.length > 0
