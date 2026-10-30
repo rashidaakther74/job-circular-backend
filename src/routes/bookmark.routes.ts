@@ -2,12 +2,12 @@ import { Router } from 'express';
 import { BookmarkController } from '../controllers/bookmark.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { validate } from '../middleware/validate.middleware';
-import { paginationQuerySchema } from '../validations/query.schema';
+import { savedJobsQuerySchema } from '../validations/bookmark.schema';
 
 const router = Router();
 
 router.use(authenticate);
 
-router.get('/me/saved-jobs', validate(paginationQuerySchema), BookmarkController.getUserSavedJobs);
+router.get('/me/saved-jobs', validate(savedJobsQuerySchema), BookmarkController.getUserSavedJobs);
 
 export default router;

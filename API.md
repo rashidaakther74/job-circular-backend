@@ -117,8 +117,10 @@
 | `GET` | `/api/v1/jobs` | Public | Filtered search & pagination for published jobs |
 | `GET` | `/api/v1/jobs/:slug` | Public | Get single published job by slug or ID |
 | `GET` | `/api/v1/jobs/:id/related` | Public | Get related published job circulars |
-| `POST` | `/api/v1/jobs/:jobId/bookmark` | Authenticated | Bookmark/save a job |
-| `DELETE` | `/api/v1/jobs/:jobId/bookmark` | Authenticated | Remove job bookmark |
+| `POST` | `/api/v1/jobs/:jobId/bookmark` | Authenticated | Bookmark/save a job (Idempotent: returns existing if already saved) |
+| `DELETE` | `/api/v1/jobs/:jobId/bookmark` | Authenticated | Remove job bookmark (Idempotent: returns success if already removed) |
+| `POST` | `/api/v1/jobs/:jobId/bookmark/toggle` | Authenticated | Atomically toggle bookmark state (race-condition free) |
+| `GET` | `/api/v1/jobs/:jobId/bookmark/status` | Authenticated | Get current bookmark state (`isBookmarked`, `savedAt`) |
 
 ### Query Parameters for `GET /api/v1/jobs`
 - `search` (string): Search in title, description, requirements, organization
@@ -175,7 +177,7 @@ Each job contains dynamic computed fields:
 |---|---|---|---|
 | `GET` | `/api/v1/users/me` | Authenticated | Get current profile |
 | `PATCH` | `/api/v1/users/me` | Authenticated | Update name or profile image |
-| `GET` | `/api/v1/users/me/saved-jobs`| Authenticated | Get user's bookmarked circulars |
+| `GET` | `/api/v1/users/me/saved-jobs`| Authenticated | Get user's bookmarked circulars (with `search`, `status` filter, and application tracker cross-reference) |
 | `GET` | `/api/v1/users/me/applications`| Authenticated | Get user's tracked job applications |
 | `GET` | `/api/v1/users/me/preferences` | Authenticated | Get user's preferred categories and keywords |
 | `PUT` | `/api/v1/users/me/preferences` | Authenticated | Atomically replace preferred categories and keywords |
