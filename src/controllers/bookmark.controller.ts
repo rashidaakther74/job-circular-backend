@@ -34,6 +34,39 @@ export class BookmarkController {
     }
   };
 
+  public static toggleBookmark = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) throw new UnauthorizedError();
+      const jobId = req.params.jobId;
+      const result = await BookmarkService.toggleBookmark(req.user.id, jobId);
+      const message = result.isBookmarked
+        ? 'Job bookmarked successfully'
+        : 'Job bookmark removed successfully';
+      sendSuccess(res, result, message, 200);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public static getBookmarkStatus = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) throw new UnauthorizedError();
+      const jobId = req.params.jobId;
+      const result = await BookmarkService.getBookmarkStatus(req.user.id, jobId);
+      sendSuccess(res, result, 'Bookmark status retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  };
+
   public static getUserSavedJobs = async (
     req: Request,
     res: Response,
