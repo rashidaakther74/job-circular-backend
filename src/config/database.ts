@@ -8,15 +8,11 @@ declare global {
 
 const createPrismaClient = (): PrismaClient => {
   return new PrismaClient({
-    log:
-      env.NODE_ENV === 'development'
-        ? ['query', 'error', 'warn']
-        : ['error'],
+    log: env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
   });
 };
 
-export const prisma: PrismaClient =
-  globalThis.__prisma || createPrismaClient();
+export const prisma: PrismaClient = globalThis.__prisma || createPrismaClient();
 
 if (env.NODE_ENV !== 'production') {
   globalThis.__prisma = prisma;

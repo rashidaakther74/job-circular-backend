@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction, CookieOptions } from "express";
 import { AuthService } from "../services/auth.service";
 import { sendSuccess } from "../utils/response";
 import { env } from "../config/env";
@@ -6,15 +6,27 @@ import { UnauthorizedError } from "../utils/errors";
 
 const REFRESH_COOKIE_NAME = "jid";
 
-const getCookieOptions = () => ({
-  httpOnly: true,
-  secure: env.NODE_ENV === "production",
-  sameSite: (env.NODE_ENV === "production" ? "strict" : "lax") as
-    | "strict"
-    | "lax",
-  maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
-  path: "/",
-});
+const getCookieOptions = (): CookieOptions => {
+  const isDev = env.NODE_ENV === "development";
+
+  return {
+    httpOnly: true,
+    secure: !isDev,
+    sameSite: isDev ? "lax" : "none",
+    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
+    path: "/",
+  };
+};
+
+// const getCookieOptions = () => ({
+//   httpOnly: true,
+//   secure: env.NODE_ENV === "production",
+//   sameSite: (env.NODE_ENV === "production" ? "strict" : "lax") as
+//     | "strict"
+//     | "lax",
+//   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
+//   path: "/",
+// });
 
 export class AuthController {
   public static sendRegistrationOtp = async (

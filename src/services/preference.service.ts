@@ -5,6 +5,10 @@ import { formatPagination, getPaginationParams, RawPaginationQuery } from '../ut
 import { getJobAvailabilityStatus, isClosingSoon } from '../utils/deadline';
 import { sanitizeKeyword } from '../validations/preference.schema';
 
+function cleanText(value: string): string {
+  return value.replace(/<[^>]*>/g, "").trim();
+}
+
 export interface PersonalizedJobsQuery extends RawPaginationQuery {
   search?: string;
 }
@@ -77,11 +81,11 @@ export class PreferenceService {
         const seen = new Set<string>();
         const uniqueKeywords: string[] = [];
         for (const raw of input.keywords) {
-          const sanitized = sanitizeKeyword(raw);
-          const lower = sanitized.toLowerCase();
-          if (!seen.has(lower) && sanitized.length >= 2) {
+          const cleanHtml = cleanText(raw);
+          const lower = cleanHtml.toLowerCase();
+          if (!seen.has(lower) && cleanHtml.length >= 2) {
             seen.add(lower);
-            uniqueKeywords.push(sanitized);
+            uniqueKeywords.push(cleanHtml);
           }
         }
 
